@@ -1,0 +1,8 @@
+ollama
+langchain
+langchain-ollama
+langchain-community
+pymupdf
+faiss-cpu
+sentence-transformers
+gradio

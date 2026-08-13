@@ -1,0 +1,65 @@
+Upload Resume,Resume Analysis,timestamp
+.gradio\flagged\Upload Resume\4e0b522b8238bcae01bd\Nidhi_HD_Resume.pdf,,2026-08-13 14:06:20.946551
+.gradio\flagged\Upload Resume\8310a0df6abcd9697f5b\Nidhi_HD_Resume.pdf,"### Resume Analysis
+
+#### 1. Overall Resume Score Out of 100: 85/100
+
+#### 2. Candidate Summary:
+NIDHI HD is a highly motivated Computer Science & Engineering student at BMS College of Engineering with strong interests in software engineering and full-stack web development. She possesses problem-solving, analytical thinking, teamwork, adaptability, communication, and quick learning skills. NIDHI has developed several impactful applications including a smart ride discovery and carpooling application (HopInHub) and a property discovery and construction management app (Land2Build). Her experience in hackathons demonstrates her ability to contribute innovative solutions using technologies such as React.js, Firebase, and Android Native SDK.
+
+#### 3. Technical Skills:
+- Programming: C, Python, JavaScript, Java
+- Web Development: HTML5, CSS3, React.js, Vite, Vue.js, Angular.js, Next.js, Svelte
+- Databases: SQL (PostgreSQL), NoSQL (MongoDB, Firebase Firestore)
+- Core Computer Science: Object-Oriented Programming, Data Structures, Algorithms, Operating Systems, DBMS, Software Engineering, Cryptography, Automata Theory, Computer Organization
+- Tools: VS Code, GitHub, Git, LeetCode, SQLite, Node.js, npm
+
+#### 4. Soft Skills:
+- Full-stack web development (React.js, React Native, Firebase, JavaScript, C, Python, SQL)
+- Problem-solving and analytical thinking
+- Teamwork and adaptability
+- Communication skills
+- Quick learning ability
+
+#### 5. Education:
+**Degree:**
+Institution: BMS College of Engineering  
+Field of Study: Computer Science & Engineering  
+CGPA: 9.6 (4th Semester Completed)  
+
+#### 6. Projects:
+1. **HopInHub – Smart Ride Discovery & Carpooling Web Application**: 
+   - Built a full-stack web application using React.js, Vite, Firebase, and Google Maps APIs.
+   - Comparison of ride fares, support for carpooling, secure authentication, live distance calculation, and in-app chat features.
+
+2. **Land2Build – Property Discovery & Construction Management Application**:
+   - Developed a cross-platform mobile app using React Native, Expo, and Firebase.
+   - Features include project planning, cost estimation, progress tracking, Firestore database management, and real-time location sharing for property discovery and construction management.
+
+#### 7. Experience:
+- Participated in HackBricks as part of Team Bruteforce.
+- Contributed to a women safety smart alert system with features such as voice-triggered SOS activation, real-time location sharing, emergency calling, nearby assistance, and safety resources.
+
+#### 8. Strengths:
+- Full-stack web development expertise using React.js, React Native, Firebase, JavaScript, C, Python, SQL
+- Strong foundation in Data Structures & Algorithms, DBMS, Operating Systems, and Object-Oriented Programming
+- Excellent problem-solving and analytical skills
+- Skilled in teamwork and adaptability
+- Effective communication skills
+- Quick learning abilities
+
+#### 9. Weaknesses:
+NIDHI HD's resume lacks details about her leadership roles or specific technical skills related to web security (e.g., OWASP, API testing) that could be beneficial for a full-stack developer. Additionally, experience in AI/ML integration into existing applications and projects would strengthen her profile.
+
+#### 10. Missing Skills:
+- Technical expertise related to web security
+- Experience with AI/ML technologies
+
+#### 11. Suggestions for Improvement:
+1. **Highlight Leadership Roles:** Mention any leadership positions or significant contributions during your academic years, such as leading a project team or participating in campus-wide initiatives.
+2. **Demonstrate Practical AI/ML Projects:** Include projects that integrate machine learning algorithms into existing web applications to demonstrate her interest and capability in this area.
+3. **Provide Detailed Tech Stack Details:** For each tech stack mentioned, provide more specific examples of how you have used these technologies (e.g., React.js version, specific Firebase features).
+4. **Contribute More Hackathon Experience:** Share the projects or contributions from hackathons, including details on problem-solving and innovative solutions.
+5. **Clarify Academic Background:** Provide a detailed description of your completed semesters to ensure consistency in academic progression.
+
+By incorporating these suggestions into her resume, NIDHI HD can make it more comprehensive and reflective of her full range of capabilities.",2026-08-13 14:07:34.998190
