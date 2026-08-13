@@ -1,6 +1,7 @@
 import fitz
 import gradio as gr
 from ollama import chat
+import matplotlib.pyplot as plt
 
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_community.vectorstores import FAISS
@@ -31,6 +32,7 @@ embeddings = HuggingFaceEmbeddings(
 
 interview_state = {
     "resume": "",
+    "job_description": "",
     "vector_db": None,
     "question_number": 0,
     "total_questions": 5,
@@ -110,6 +112,159 @@ def retrieve_resume_context(vector_db, query):
     )
 
     return context
+
+
+# ============================================================
+# INTERVIEW SCORE CHART
+# ============================================================
+
+def create_score_chart():
+
+    scores = interview_state["scores"]
+
+    if not scores:
+        return None
+
+    question_numbers = list(
+        range(1, len(scores) + 1)
+    )
+
+    fig = plt.figure(figsize=(8, 4))
+
+    plt.plot(
+        question_numbers,
+        scores,
+        marker="o"
+    )
+
+    plt.ylim(0, 10)
+
+    plt.xticks(question_numbers)
+
+    plt.xlabel("Question")
+
+    plt.ylabel("Score / 10")
+
+    plt.title("Interview Performance")
+
+    plt.grid(True, alpha=0.3)
+
+    plt.tight_layout()
+
+    return fig
+
+
+# ============================================================
+# INTERVIEW PERFORMANCE DASHBOARD
+# ============================================================
+
+def create_dashboard():
+
+    scores = interview_state["scores"]
+
+    if not scores:
+        return "No interview data available."
+
+    total = len(scores)
+
+    average = sum(scores) / total
+
+    highest = max(scores)
+
+    lowest = min(scores)
+
+    if average >= 8:
+        readiness = "🟢 READY FOR INTERVIEW"
+    elif average >= 6:
+        readiness = "🟡 ALMOST READY"
+    else:
+        readiness = "🔴 NEEDS MORE PRACTICE"
+
+    question_scores = ""
+
+    for i, score in enumerate(scores, start=1):
+
+        if score >= 8:
+            indicator = "🟢"
+        elif score >= 6:
+            indicator = "🟡"
+        else:
+            indicator = "🔴"
+
+        question_scores += (
+            f"| Question {i} | "
+            f"{indicator} **{score:.1f}/10** |\n"
+        )
+
+    job_description = interview_state.get(
+        "job_description",
+        ""
+    )
+
+    if job_description:
+        interview_mode = "🎯 Job-Specific Interview"
+    else:
+        interview_mode = "📄 Resume-Based Interview"
+
+    dashboard = f"""
+# 🏆 Interview Performance Dashboard
+
+### {interview_mode}
+
+## ⭐ Overall Score
+
+# {average:.1f} / 10
+
+### {readiness}
+
+---
+
+## 📊 Performance Summary
+
+| Metric | Result |
+|---|---:|
+| Questions Completed | **{total}** |
+| Average Score | **{average:.1f}/10** |
+| Highest Score | **{highest:.1f}/10** |
+| Lowest Score | **{lowest:.1f}/10** |
+
+---
+
+## 📝 Question-wise Performance
+
+| Question | Score |
+|---|---:|
+{question_scores}
+
+---
+
+## 🎯 Interview Assessment
+
+"""
+
+    if average >= 8:
+        dashboard += """
+**Excellent performance.** 🎉
+
+You demonstrated strong technical understanding,
+good communication and strong interview readiness.
+"""
+    elif average >= 6:
+        dashboard += """
+**Good performance with room for improvement.** 👍
+
+You have a reasonable foundation, but should continue
+practicing the weaker areas before your interview.
+"""
+    else:
+        dashboard += """
+**More preparation is recommended.** 📚
+
+Focus on strengthening technical knowledge,
+answer structure and communication before interviews.
+"""
+
+    return dashboard
 
 
 # ============================================================
@@ -340,6 +495,7 @@ Error:
 
 def start_interview(
     pdf_file,
+    job_description,
     interview_type,
     difficulty,
     number_of_questions
@@ -355,6 +511,8 @@ def start_interview(
         # ----------------------------------------------------
 
         number_of_questions = int(number_of_questions)
+
+        job_description = (job_description or "").strip()
 
         # ----------------------------------------------------
         # Extract resume
@@ -379,6 +537,8 @@ def start_interview(
 
         interview_state["resume"] = resume_text
 
+        interview_state["job_description"] = job_description
+
         interview_state["vector_db"] = vector_db
 
         interview_state["total_questions"] = number_of_questions
@@ -401,14 +561,32 @@ def start_interview(
         # Retrieve relevant resume information
         # ----------------------------------------------------
 
-        query = f"""
-        Find important information from this resume that can
-        be used for a {interview_type} interview at
-        {difficulty} difficulty.
+        if job_description:
 
-        Focus on projects, skills, technologies,
-        education and experience.
-        """
+            query = f"""
+            Find resume information relevant to this job description.
+
+            Job Description:
+            {job_description}
+
+            Focus on:
+            - matching skills
+            - projects
+            - technologies
+            - experience
+            - education
+            """
+
+        else:
+
+            query = f"""
+            Find important information from this resume that can
+            be used for a {interview_type} interview at
+            {difficulty} difficulty.
+
+            Focus on projects, skills, technologies,
+            education and experience.
+            """
 
         relevant_context = retrieve_resume_context(
             vector_db,
@@ -432,16 +610,29 @@ Interview Type:
 Difficulty:
 {difficulty}
 
+Target Job Description:
+{job_description if job_description else "No specific job description provided."}
+
 This is Question 1 of {number_of_questions}.
 
-Generate ONE interview question based specifically on
-the resume information provided above.
+Generate ONE interview question.
 
 The question should test the candidate's knowledge,
 experience or technical decision-making.
 
+If a job description is provided:
+
+1. Prioritize skills required by the job.
+2. Ask about technologies mentioned in the job.
+3. Connect questions to projects or experience in the resume.
+4. Identify relevant gaps between the resume and job requirements.
+5. Do not claim the candidate has experience they do not have.
+
+If no job description is provided, conduct a normal
+resume-based interview.
+
 Do not invent technologies or experiences that are not
-present in the provided resume information.
+present in the resume or job description.
 
 Return ONLY the question.
 """
@@ -479,7 +670,9 @@ def submit_interview_answer(answer):
             "⚠️ Please start an interview first.",
             "",
             "",
-            "Please start an interview first."
+            "Please start an interview first.",
+            "",
+            None
         )
 
     if not answer.strip():
@@ -491,7 +684,9 @@ def submit_interview_answer(answer):
             f"### Question "
             f"{interview_state['question_number']} "
             f"of "
-            f"{interview_state['total_questions']}"
+            f"{interview_state['total_questions']}",
+            "",
+            None
         )
 
     try:
@@ -606,12 +801,22 @@ Do not ask another question.
                 generate_final_report()
             )
 
+            dashboard_report = (
+                create_dashboard()
+            )
+
+            chart = (
+                create_score_chart()
+            )
+
             return (
                 evaluation,
                 "## 🏆 Interview Completed\n\n"
                 + final_report,
                 "",
-                "### 🏆 Interview Completed"
+                "### 🏆 Interview Completed",
+                dashboard_report,
+                chart
             )
 
         # ====================================================
@@ -628,9 +833,11 @@ Do not ask another question.
         # Create RAG search query
         # ----------------------------------------------------
 
+        job_description = interview_state["job_description"]
+
         query = f"""
         Find relevant information from the candidate's resume
-        that can be used to generate the next interview question.
+        for generating the next interview question.
 
         Previous interview question:
 
@@ -640,9 +847,21 @@ Do not ask another question.
 
         {answer}
 
-        Find relevant projects, technical skills,
-        technologies, experience or achievements related
-        to this answer.
+        Target Job Description:
+
+        {job_description if job_description else "No specific job description."}
+
+        Find relevant:
+        - resume projects
+        - technical skills
+        - technologies
+        - experience
+        - achievements
+        - job requirements
+        - potential skill gaps
+
+        Prioritize information that connects the candidate's
+        resume and previous answer with the target job.
         """
 
         # ----------------------------------------------------
@@ -668,6 +887,10 @@ Relevant information retrieved from the candidate's resume:
 
 {relevant_context}
 
+Target Job Description:
+
+{job_description if job_description else "No specific job description provided."}
+
 Previous interview question:
 
 {current_question}
@@ -682,23 +905,31 @@ Rules:
 
 1. Do not repeat the previous question.
 
-2. Base the question on the relevant resume information
-   provided above.
+2. Consider the candidate's previous answer.
 
-3. Consider the candidate's previous answer.
+3. Base the question on the retrieved resume information.
 
-4. If the previous answer was strong, make the next
+4. If a target job description is provided, make the
+   question relevant to that job.
+
+5. Prioritize important skills and technologies required
+   by the target job.
+
+6. Connect job requirements to projects or experience
+   actually present in the resume.
+
+7. If the candidate lacks a required skill, you may ask
+   a conceptual question about that skill.
+
+8. If the previous answer was strong, make the next
    question slightly more challenging.
 
-5. If the previous answer was weak, ask a clarifying
+9. If the previous answer was weak, ask a clarifying
    or foundational question.
 
-6. Ask about something actually present in the
-   retrieved resume information.
+10. Do not invent candidate experience.
 
-7. Do not invent technologies, projects or experience.
-
-8. Return ONLY the interview question.
+11. Return ONLY the interview question.
 
 Do not provide an answer.
 """
@@ -728,7 +959,9 @@ Do not provide an answer.
             evaluation,
             next_question,
             "",
-            progress_text
+            progress_text,
+            "",
+            None
         )
 
     except Exception as e:
@@ -737,7 +970,9 @@ Do not provide an answer.
             f"❌ Error: {e}",
             "",
             "",
-            "Interview error"
+            "Interview error",
+            "",
+            None
         )
 
 
@@ -836,6 +1071,8 @@ def reset_interview():
 
     interview_state["resume"] = ""
 
+    interview_state["job_description"] = ""
+
     interview_state["vector_db"] = None
 
     interview_state["question_number"] = 0
@@ -854,6 +1091,9 @@ def reset_interview():
         "Interview reset.",
         "",
         "",
+        "",
+        "",
+        None,
         ""
     )
 
@@ -979,6 +1219,12 @@ with gr.Blocks(
             type="filepath"
         )
 
+        job_description_interview = gr.Textbox(
+            label="💼 Job Description (Optional)",
+            placeholder="Paste the job description here to make the interview job-specific...",
+            lines=10
+        )
+
 
         # ----------------------------------------------------
         # INTERVIEW SETTINGS
@@ -1084,6 +1330,14 @@ with gr.Blocks(
             label="Interview Feedback"
         )
 
+        dashboard = gr.Markdown(
+            label="📊 Interview Performance Dashboard"
+        )
+
+        score_chart = gr.Plot(
+            label="📈 Question-wise Performance"
+        )
+
 
         # ====================================================
         # START INTERVIEW EVENT
@@ -1093,6 +1347,7 @@ with gr.Blocks(
             fn=start_interview,
             inputs=[
                 interview_resume,
+                job_description_interview,
                 interview_type,
                 difficulty,
                 number_of_questions
@@ -1116,7 +1371,9 @@ with gr.Blocks(
                 feedback,
                 question,
                 answer,
-                progress
+                progress,
+                dashboard,
+                score_chart
             ]
         )
 
@@ -1131,7 +1388,10 @@ with gr.Blocks(
                 progress,
                 question,
                 answer,
-                feedback
+                feedback,
+                dashboard,
+                score_chart,
+                job_description_interview
             ]
         )
 
