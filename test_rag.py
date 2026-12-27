@@ -1,38 +1,35 @@
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_community.vectorstores import FAISS
+import gradio as gr
 
 
-print("Loading embedding model...")
+def show_audio(audio):
+    if audio is None:
+        return "No audio received."
 
-embeddings = HuggingFaceEmbeddings(
-    model_name="sentence-transformers/all-MiniLM-L6-v2"
-)
+    sample_rate, data = audio
 
-documents = [
-    "Nidhi has experience with Python, Java and JavaScript.",
-    "HopInHub is a React and Firebase based web application.",
-    "Nidhi has worked with Google Maps APIs.",
-    "Nidhi has experience with SQL and Firebase Firestore."
-]
-
-print("Creating FAISS database...")
-
-vector_db = FAISS.from_texts(
-    documents,
-    embeddings
-)
-
-print("FAISS database created successfully!")
+    return f"Audio received successfully!\nSample rate: {sample_rate}\nSamples: {len(data)}"
 
 
-query = "What projects did Nidhi build?"
+with gr.Blocks() as demo:
 
-results = vector_db.similarity_search(
-    query,
-    k=2
-)
+    gr.Markdown("# 🎙️ Microphone Test")
 
-print("\nRelevant information:\n")
+    audio = gr.Audio(
+        sources=["microphone"],
+        type="numpy",
+        label="Record a test answer"
+    )
 
-for result in results:
-    print("-", result.page_content)
+    result = gr.Textbox(
+        label="Result"
+    )
+
+    audio.change(
+        fn=show_audio,
+        inputs=audio,
+        outputs=result
+    )
+
+
+if __name__ == "__main__":
+    demo.launch()
