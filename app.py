@@ -1,10 +1,10 @@
 import fitz
 import gradio as gr
-from ollama import chat
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import whisper
+import io
+import wave
 from pathlib import Path
 import json
 import os
@@ -29,12 +29,37 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_CENTER
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
 from reportlab.lib.units import inch
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_community.vectorstores import FAISS
-from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 
-MODEL = "qwen2.5:3b"
+# Hosted AI (Groq). Model names can be changed with environment variables.
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_URL = "https://api.groq.com/openai/v1"
+MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+WHISPER_MODEL = os.getenv("GROQ_WHISPER_MODEL", "whisper-large-v3-turbo")
+
+
+def groq_post(path, **kwargs):
+    if not GROQ_API_KEY:
+        raise gr.Error("GROQ_API_KEY is not set on the server.")
+    for attempt in range(3):
+        try:
+            response = requests.post(
+                f"{GROQ_URL}/{path}",
+                headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
+                timeout=90, **kwargs
+            )
+        except requests.RequestException:
+            raise gr.Error("Could not reach the AI service. Please retry.")
+        if response.status_code != 429:
+            break
+        wait = float(response.headers.get("retry-after", 5))
+        if wait > 30 or attempt == 2:
+            raise gr.Error("The free AI limit has been reached. Please try again later.")
+        time.sleep(wait)
+    if not response.ok:
+        print("Groq error:", response.status_code, response.text[:500])
+        raise gr.Error(f"The AI service returned an error ({response.status_code}).")
+    return response.json()
 
 
 # ============================================================
@@ -55,19 +80,6 @@ if not firebase_admin._apps:
 db = firestore.client()
 
 print("🔥 Firebase Firestore connected.")
-
-
-# ============================================================
-# WHISPER STATE
-# ============================================================
-
-# Load the small Whisper model once when the app starts.
-# This prevents the model from loading after every recording.
-print("🎙️ Loading Whisper model...")
-
-whisper_model = whisper.load_model("tiny")
-
-print("✅ Whisper model loaded.")
 
 
 def transcribe_audio(audio_data):
@@ -100,7 +112,17 @@ def transcribe_audio(audio_data):
             np.arange(len(audio)), audio
         ).astype(np.float32)
 
-        result = whisper_model.transcribe(samples, fp16=False, language="en")
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(16000)
+            wav.writeframes((np.clip(samples, -1, 1) * 32767).astype(np.int16).tobytes())
+        result = groq_post(
+            "audio/transcriptions",
+            files={"file": ("answer.wav", buffer.getvalue(), "audio/wav")},
+            data={"model": WHISPER_MODEL, "language": "en"},
+        )
         transcript = result.get("text", "").strip()
 
         if not transcript:
@@ -123,21 +145,6 @@ def transcribe_audio(audio_data):
 
         gr.Warning(f"Transcription error: {e}")
         return gr.update()
-
-
-# ============================================================
-# EMBEDDING MODEL
-# ============================================================
-
-EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
-
-print("🧠 Loading embedding model...")
-
-embeddings = HuggingFaceEmbeddings(
-    model_name=EMBEDDING_MODEL
-)
-
-print("✅ Embedding model loaded.")
 
 
 # ============================================================
@@ -700,9 +707,12 @@ def recruiter_screening_details(session, application_id):
     if not screening.exists or screening.to_dict().get("company_id") != company_id:
         raise gr.Error("Screening report not found.")
     d = screening.to_dict()
+    from html import escape as esc_html
+    def safe(value):
+        return esc_html(str(value)).replace("[", "&#91;").replace("]", "&#93;")
     lines = [f"## Screening report — {d.get('average_score', 'N/A')}/10", f"**Cutoff at completion:** {d.get('cutoff_at_completion', 'N/A')}/10", "**AI scores are advisory; review answers before deciding.**"]
     for i, (q, a, score, fb) in enumerate(zip(d.get("questions", []), d.get("answers", []), d.get("scores", []), d.get("feedback", [])), 1):
-        lines.extend([f"### Question {i} — {score}/10", f"**Question:** {q}", f"**Answer:** {a}", f"**AI evaluation:** {fb}"])
+        lines.extend([f"### Question {i} — {score}/10", f"**Question:** {safe(q)}", f"**Answer:** {safe(a)}", f"**AI evaluation:** {safe(fb)}"])
     return "\n\n".join(lines)
 
 
@@ -1188,52 +1198,12 @@ def extract_resume_text(pdf_path):
 # ============================================================
 
 def create_resume_vector_db(resume_text):
+    """Resumes are short, so keep the text itself (capped) instead of a vector index."""
+    return resume_text[:8000]
 
-    text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=500,
-        chunk_overlap=100,
-        separators=[
-            "\n\n",
-            "\n",
-            ". ",
-            " ",
-            ""
-        ]
-    )
-
-    chunks = text_splitter.split_text(resume_text)
-
-    if not chunks:
-        chunks = [resume_text]
-
-    vector_db = FAISS.from_texts(
-        chunks,
-        embeddings
-    )
-
-    return vector_db
-
-
-# ============================================================
-# RETRIEVE RELEVANT RESUME INFORMATION
-# ============================================================
 
 def retrieve_resume_context(vector_db, query):
-
-    if vector_db is None:
-        return ""
-
-    results = vector_db.similarity_search(
-        query,
-        k=3
-    )
-
-    context = "\n\n".join(
-        result.page_content
-        for result in results
-    )
-
-    return context
+    return vector_db or ""
 
 
 # ============================================================
@@ -1417,18 +1387,12 @@ answer structure and communication before interviews.
 # ============================================================
 
 def ask_ai(prompt):
-
-    response = chat(
-        model=MODEL,
-        messages=[
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ]
-    )
-
-    return response["message"]["content"]
+    result = groq_post("chat/completions", json={
+        "model": MODEL,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.3,
+    })
+    return result["choices"][0]["message"]["content"] or ""
 
 
 # ============================================================
@@ -3439,8 +3403,8 @@ with gr.Blocks(
         gr.Markdown(
             """
             <div class="footer-note">
-                Your interview is processed locally with your configured AI models.
-                &nbsp;•&nbsp; Built with Gradio, Ollama, RAG & Whisper
+                Resume text and answers are processed by Groq; results are stored in Firebase.
+                &nbsp;•&nbsp; Built with Gradio, Groq & Whisper
             </div>
             """,
             elem_classes=["footer-note"]
@@ -3470,4 +3434,9 @@ with gr.Blocks(
 if __name__ == "__main__":
     if not FIREBASE_WEB_API_KEY:
         print("WARNING: Set FIREBASE_WEB_API_KEY to your Firebase project's Web API key.")
-    demo.launch(share=True,show_error=True, css=CSS, theme=gr.themes.Base(), inbrowser=True)
+    demo.launch(
+        server_name="0.0.0.0" if os.getenv("PORT") else "127.0.0.1",
+        server_port=int(os.getenv("PORT", "7860")),
+        show_error=True, css=CSS, theme=gr.themes.Base(),
+        inbrowser=not os.getenv("PORT"),
+    )
