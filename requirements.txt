@@ -1,14 +1,7 @@
 gradio>=6.0
-ollama
-openai-whisper
 numpy
 matplotlib
 requests
 pymupdf
 reportlab
 firebase-admin
-faiss-cpu
-sentence-transformers
-langchain-community
-langchain-huggingface
-langchain-text-splitters

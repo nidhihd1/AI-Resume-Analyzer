@@ -68,13 +68,16 @@ def groq_post(path, **kwargs):
 
 FIREBASE_KEY = Path(os.getenv("FIREBASE_SERVICE_ACCOUNT_PATH", str(Path(__file__).resolve().parent / "serviceAccountKey.json")))
 
-if not FIREBASE_KEY.exists():
-    raise FileNotFoundError(
-        f"Firebase service account key not found: {FIREBASE_KEY}"
-    )
+# On Railway the key comes from a variable; locally it comes from the file.
+FIREBASE_JSON = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
 
 if not firebase_admin._apps:
-    cred = credentials.Certificate(str(FIREBASE_KEY))
+    if FIREBASE_JSON:
+        cred = credentials.Certificate(json.loads(FIREBASE_JSON))
+    elif FIREBASE_KEY.exists():
+        cred = credentials.Certificate(str(FIREBASE_KEY))
+    else:
+        raise FileNotFoundError("Set FIREBASE_SERVICE_ACCOUNT_JSON or add serviceAccountKey.json")
     firebase_admin.initialize_app(cred)
 
 db = firestore.client()
@@ -3430,6 +3433,27 @@ with gr.Blocks(
         [auth_session, session_interview, auth_panel, app_panel, recruiter_panel, signed_in_message], queue=False)
     logout_button.click(log_out, [],
         [auth_session, session_interview, auth_panel, app_panel, recruiter_panel, signed_in_message], queue=False)
+
+# Button, field and tab polish (same colours as above)
+CSS += """
+.gradio-container button.primary,.gradio-container button.secondary,.gradio-container button.stop{
+  border-radius:10px!important;min-height:46px;padding:10px 22px!important;font-weight:700!important;cursor:pointer;
+  transition:background-color .15s,border-color .15s,box-shadow .15s,transform .1s}
+.gradio-container button.primary{box-shadow:0 2px 0 var(--gold),0 6px 14px rgba(11,46,42,.18)!important}
+.gradio-container button.primary:hover{transform:translateY(-1px);box-shadow:0 3px 0 var(--gold),0 10px 20px rgba(11,46,42,.24)!important}
+.gradio-container button.secondary{border:1.5px solid var(--deep2)!important;color:var(--deep)!important}
+.gradio-container button.secondary:hover{background:#e6eeeb!important}
+.gradio-container button.stop:hover{border-color:#8f2a22!important;color:#8f2a22!important;background:#fbe5e3!important}
+.gradio-container button.primary:active,.gradio-container button.secondary:active,.gradio-container button.stop:active{transform:translateY(1px);box-shadow:none!important}
+.gradio-container button:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.gradio-container .cf-appbar>button{min-height:38px;border:1px solid rgba(200,164,93,.7)!important;color:#fff!important;background:transparent!important;box-shadow:none!important}
+.gradio-container .cf-appbar>button:hover{background:rgba(255,255,255,.12)!important}
+.gradio-container input:not([type='range']):not([type='checkbox']):not([type='radio']),.gradio-container textarea{border-radius:10px!important}
+.cf-workspace-tabs [role='tab']{border-radius:10px 10px 0 0!important;transition:background-color .15s}
+.cf-workspace-tabs [role='tab']:hover,.cf-workspace-tabs [role='tab'][aria-selected='true']{background:#e6eeeb!important}
+.cf-card,.cf-empty,.cf-hero,.cf-appbar{border-radius:14px!important}
+@media (prefers-reduced-motion:reduce){.gradio-container button{transition:none;transform:none!important}}
+"""
 
 if __name__ == "__main__":
     if not FIREBASE_WEB_API_KEY:
